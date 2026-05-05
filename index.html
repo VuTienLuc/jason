@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Công Cụ Chuẩn Hóa Đề Toán -> JSON</title>
+    <!-- Tailwind CSS cho Giao diện -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- KaTeX cho Preview Toán học -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js"></script>
+    <style>
+        /* Tùy chỉnh thanh cuộn */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .tab-active { border-bottom: 2px solid #3b82f6; color: #1d4ed8; font-weight: 600; }
+        
+        /* Chỉ giữ lại cấu hình lề giấy cho bản in */
+        @media print {
+            @page { margin: 1.5cm; }
+        }
+
+        /* Slide text size scaling - Cỡ chữ cực to và in đậm cho máy chiếu */
+        .slide-text-base { font-size: 2rem; line-height: 3rem; font-weight: 700; }
+        .slide-text-lg { font-size: 2.5rem; line-height: 3.5rem; font-weight: 700; }
+        .slide-text-xl { font-size: 3.2rem; line-height: 4.5rem; font-weight: 900; }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen font-sans text-slate-800 print:bg-white">
+
+    <div class="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 print:max-w-none print:p-0 print:m-0">
+        <!-- Header -->
+        <header class="mb-8 border-b pb-4 print:hidden">
+            <h1 class="text-3xl font-bold text-slate-900 flex items-center gap-3">
+                <svg class="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>
+                Công Cụ Chuẩn Hóa Đề Toán
+            </h1>
+            <p class="text-slate-500 mt-2">Chuyển đổi văn bản đề thi thô (có chứa mã LaTeX) thành định dạng JSON chuẩn mực cho AI.</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 print:block print:gap-0">
+            <!-- Cột trái: Input -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col print:hidden">
+                <div class="bg-slate-100 px-4 py-3 border-b border-slate-200 flex justify-between items-center">
+                    <h2 class="font-semibold text-slate-700">1. Nhập văn bản đề thi</h2>
+                    <div class="flex gap-2">
+                        <button onclick="copyPromptForAI()" class="text-xs bg-purple-100 text-purple-700 px-3 py-1.5 rounded hover:bg-purple-200 transition flex items-center gap-1" title="Copy câu lệnh để nhờ AI sinh đề">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                            Copy Prompt AI
+                        </button>
+                        <button onclick="loadSample()" class="text-xs bg-blue-100 text-blue-700 px-3 py-1.5 rounded hover:bg-blue-200 transition">
+                            Tải dữ liệu mẫu
+                        </button>
+                    </div>
+                </div>
+                <div class="p-4 flex-grow flex flex-col">
+                    <p class="text-sm text-slate-500 mb-2">Hỗ trợ 4 dạng: <b>Trắc nghiệm 4 phương án</b> (A, B, C, D), <b>Trắc nghiệm Đúng/Sai</b> (a, b, c, d), <b>Trả lời ngắn</b> (Câu X: ...), và <b>Tự luận</b> (Bài X: ...).</p>
+                    <textarea id="inputText" class="w-full flex-grow p-4 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 font-mono text-sm resize-none min-h-[400px]" placeholder="Câu 1: Câu hỏi trắc nghiệm?
+A. Sai
+B. Sai
+C. Đúng
+D. Sai
+Đáp án: C
+
+Câu 2: Câu hỏi đúng sai?
+a) Mệnh đề 1
+b) Mệnh đề 2
+c) Mệnh đề 3
+d) Mệnh đề 4
+Đáp án: Đ, S, Đ, S
+
+Câu 3: Câu trả lời ngắn?
+Đáp án: 10
+
+Bài 1: Câu tự luận?
+Lời giải: Chi tiết..."></textarea>
+                    <button onclick="processData()" class="mt-4 w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg shadow transition flex justify-center items-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                        Xử lý sang JSON
+                    </button>
+                </div>
+            </div>
+
+            <!-- Cột phải: Output -->
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col print:shadow-none print:border-none print:overflow-visible">
+                <div class="bg-slate-100 px-2 pt-2 border-b border-slate-200 flex gap-2 justify-between items-center print:hidden">
+                    <div class="flex gap-2">
+                        <button id="tabJsonBtn" onclick="switchTab('json')" class="tab-active px-4 py-2 text-sm text-slate-600 hover:text-blue-600 transition">Mã JSON</button>
+                        <button id="tabPreviewBtn" onclick="switchTab('preview')" class="px-4 py-2 text-sm text-slate-600 hover:text-blue-600 transition">Xem trước Giao diện</button>
+                    </div>
+                    
+                    <div class="flex gap-2 mb-1 mr-2">
+                        <!-- Nút TRÌNH CHIẾU xuất hiện khi ở tab Xem trước -->
+                        <button id="btnPresentation" onclick="startPresentation()" class="hidden px-3 py-1.5 bg-rose-600 text-white text-sm font-semibold rounded hover:bg-rose-700 transition flex items-center gap-1 shadow-sm" title="Trình chiếu toàn màn hình (16:9)">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+                            Trình Chiếu
+                        </button>
+                        <!-- Nút IN ĐỀ -->
+                        <button id="btnPrint" onclick="window.print()" class="hidden px-3 py-1.5 bg-indigo-600 text-white text-sm font-semibold rounded hover:bg-indigo-700 transition flex items-center gap-1 shadow-sm" title="In đề siêu tiết kiệm giấy">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                            In Đề (Cho HS)
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="p-4 flex-grow relative print:p-0 print:overflow-visible">
+                    <!-- Khu vực hiển thị JSON -->
+                    <div id="jsonView" class="h-full flex flex-col print:hidden">
+                        <textarea id="outputText" readonly class="w-full flex-grow p-4 bg-slate-900 text-green-400 border border-slate-800 rounded-lg font-mono text-sm resize-none min-h-[400px] outline-none" placeholder="Kết quả JSON sẽ hiển thị tại đây..."></textarea>
+                        <div class="mt-4 flex gap-3">
+                            <button onclick="copyJson()" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold py-3 px-4 rounded-lg transition flex justify-center items-center gap-2">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                                Copy
+                            </button>
+                            <button onclick="downloadJson()" class="flex-1 bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-4 rounded-lg shadow transition flex justify-center items-center gap-2">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                                Tải file .json
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Khu vực Preview -->
+                    <div id="previewView" class="hidden h-full flex flex-col overflow-y-auto absolute inset-0 p-4 bg-white print:block print:static print:h-auto print:overflow-visible print:p-0">
+                        <div id="renderArea" class="prose max-w-none text-slate-800 space-y-6 print:space-y-3">
+                            <p class="text-slate-400 italic text-center mt-10 print:hidden">Nhấn "Xử lý sang JSON" để xem trước giao diện đề thi...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- OVERLAY TRÌNH CHIẾU (SLIDE DECK FULLSCREEN) -->
+    <div id="presentationOverlay" class="hidden fixed inset-0 bg-slate-900 z-[100] flex items-center justify-center print:hidden">
+        
+        <!-- Khung giới hạn tỷ lệ 16:9, max height = màn hình -->
+        <div id="slideFrame" class="bg-white relative shadow-2xl flex flex-col overflow-hidden w-full h-full max-h-screen aspect-video mx-auto cursor-pointer" onclick="toggleSolution()" style="max-width: 177.78vh;">
+            
+            <!-- Thanh Tiến Trình (Progress Bar) -->
+            <div class="absolute top-0 left-0 w-full h-2 bg-slate-100 z-10">
+                <div id="slideProgress" class="h-full bg-rose-600 transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <!-- Nội Dung Slide. Đã thêm class pb-32 để tạo khoảng đệm phía dưới -->
+            <div id="slideContentInner" class="flex-grow flex flex-col p-10 md:p-16 lg:p-24 pb-32 relative overflow-y-auto scroll-smooth">
+                <!-- Nội dung được render bằng JS -->
+            </div>
+            
+            <!-- Controls nổi (Hover để hiện, hoặc dùng phím tắt) -->
+            <div class="absolute bottom-6 left-1/2 transform -translate-x-1/2 flex items-center gap-3 bg-slate-800/90 backdrop-blur-sm px-6 py-3 rounded-full opacity-0 hover:opacity-100 transition-opacity duration-300 shadow-xl z-20 cursor-default" onclick="event.stopPropagation()">
+                <button onclick="prevSlide()" class="text-white hover:text-rose-400 p-2 transition" title="Câu trước (Mũi tên Trái)">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                </button>
+                <div class="w-px h-8 bg-slate-600 mx-2"></div>
+                <button onclick="toggleSolution()" class="text-white bg-blue-600 hover:bg-blue-500 px-6 py-2 rounded-full font-bold shadow transition flex items-center gap-2 whitespace-nowrap" title="Hiện/Ẩn lời giải (Phím Space)">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                    Lời Giải
+                </button>
+                <div class="w-px h-8 bg-slate-600 mx-2"></div>
+                <button onclick="nextSlide()" class="text-white hover:text-emerald-400 p-2 transition" title="Câu tiếp theo (Mũi tên Phải)">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                </button>
+                <div class="w-px h-8 bg-slate-600 mx-2"></div>
+                <button onclick="closePresentation()" class="text-rose-400 hover:text-white p-2 transition" title="Thoát (Esc)">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            
+            <!-- Chỉ báo số trang -->
+            <div id="slideCounter" class="absolute bottom-6 right-8 text-2xl font-bold text-slate-300 pointer-events-none z-10"></div>
+            
+            <!-- Gợi ý phím tắt góc phải trên -->
+            <div class="absolute top-6 right-8 text-slate-400 text-sm font-mono opacity-60 pointer-events-none z-10">
+                [←][→] Đổi câu | [Space/Click] Lời giải | [Esc] Thoát
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentJsonData = [];
+        let currentSlideIndex = 0;
+        let isSolutionVisible = false;
+
+        function copyPromptForAI() {
+            const promptStr = `Đóng vai trò là một chuyên gia giáo dục. Hãy tạo cho tôi một số câu hỏi Toán học tuân thủ CHÍNH XÁC định dạng văn bản dưới đây để tôi đưa vào phần mềm chuẩn hóa.
+
+Yêu cầu bắt buộc:
+1. Công thức toán học phải dùng chuẩn LaTeX (Ví dụ: $x^2 + 1 = 0$).
+2. Các từ khóa "Câu X:", "Bài X:", "Đáp án:", "Lời giải:" là BẮT BUỘC để hệ thống nhận diện.
+
+MẪU ĐỊNH DẠNG (Hãy sinh ra dữ liệu giống cấu trúc này):
+
+Câu 1: [Nội dung câu hỏi trắc nghiệm 4 phương án]
+A. [Phương án 1]
+B. [Phương án 2]
+C. [Phương án 3]
+D. [Phương án 4]
+Đáp án: [A/B/C/D]
+Lời giải: [Chi tiết lời giải]
+
+Câu 2: [Nội dung câu hỏi Đúng/Sai]
+a) [Mệnh đề 1]
+b) [Mệnh đề 2]
+c) [Mệnh đề 3]
+d) [Mệnh đề 4]
+Đáp án: [Ví dụ: Đ, S, S, Đ]
+Lời giải: [Chi tiết lời giải]
+
+Câu 3: [Nội dung câu hỏi trả lời ngắn]
+Đáp án: [Kết quả ngắn gọn]
+Lời giải: [Chi tiết lời giải]
+
+Bài 1 (1,0 điểm): [Nội dung câu hỏi tự luận]
+Lời giải: [Chi tiết lời giải]`;
+
+            // Dùng phương pháp tương thích iframe (document.execCommand)
+            const textArea = document.createElement("textarea");
+            textArea.value = promptStr;
+            document.body.appendChild(textArea);
+            textArea.select();
+            document.execCommand("copy");
+            document.body.removeChild(textArea);
+            
+            alert("Đã sao chép câu lệnh (Prompt)! Bạn hãy dán vào ChatGPT hoặc Gemini để nhờ AI tạo đề mới theo đúng chuẩn này nhé.");
+        }
+
+        function loadSample() {
+            const sample = `Câu 1: Thể tích khối chóp có diện tích đáy $B$ và chiều cao $h$ là:
+A. $V = Bh$
+B. $V = \\frac{1}{3}Bh$
+C. $V = 3Bh$
+D. $V = \\frac{1}{2}Bh$
+Đáp án: B
+Lời giải: Dựa vào công thức SGK Hình học Không gian, thể tích khối chóp là $V = \\frac{1}{3}Bh$.
+
+Câu 2: Cho hàm số $y = f(x)$ có bảng biến thiên như hình vẽ. Các mệnh đề sau đúng hay sai?
+a) Hàm số đồng biến trên khoảng $(-1; 1)$.
+b) Giá trị cực đại của hàm số là 3.
+c) Đồ thị hàm số cắt trục hoành tại 3 điểm phân biệt.
+d) Hàm số có 2 điểm cực trị.
+Đáp án: Đ, S, S, Đ
+Lời giải: 
+a) Đúng vì $y' > 0$ trên $(-1; 1)$.
+b) Sai vì giá trị cực đại $y_{cd} = 2$.
+Đây là một lời giải ví dụ được viết dài ra. Để chứng minh việc tự động cuộn (auto-scroll) hoạt động hiệu quả khi nội dung lời giải rất dài. Nhờ hàm javascript scrollTo kết hợp tính toán offsetTop, màn hình sẽ nhẹ nhàng trượt đến đúng tiêu đề lời giải để hiển thị toàn bộ nội dung mà không bị che khuất phần đầu hay phần cuối. Thầy đã thiết kế phần này đặc biệt tối ưu cho những câu tự luận dài hàng trang giấy!
+
+Câu 3: Tính giới hạn $\\lim_{x \\to 1} \\frac{x^2 - 1}{x - 1}$.
+Đáp án: 2
+Lời giải: Phân tích tử số ta được $(x-1)(x+1)$. Rút gọn $(x-1)$ và thay $x=1$ ta được kết quả là 2.
+
+Bài 1: Giải phương trình $\\log_2(x-1) = 3$.
+Lời giải: 
+Điều kiện: $x - 1 > 0 \\Leftrightarrow x > 1$. 
+Phương trình $\\Leftrightarrow x - 1 = 2^3 = 8 \\Leftrightarrow x = 9$ (TMĐK).`;
+            document.getElementById('inputText').value = sample;
+        }
+
+        // Hàm trích xuất phương án (hỗ trợ cả A,B,C,D và a,b,c,d)
+        function extractOptions(text, keys) {
+            const lines = text.split('\n');
+            let indices = [-1, -1, -1, -1];
+            for(let i=0; i<lines.length; i++) {
+                if(lines[i].trim().match(new RegExp(`^${keys[0]}[\\.\\)]`))) indices[0] = i;
+                if(lines[i].trim().match(new RegExp(`^${keys[1]}[\\.\\)]`))) indices[1] = i;
+                if(lines[i].trim().match(new RegExp(`^${keys[2]}[\\.\\)]`))) indices[2] = i;
+                if(lines[i].trim().match(new RegExp(`^${keys[3]}[\\.\\)]`))) indices[3] = i;
+            }
+            
+            if (indices[0] !== -1 && indices[1] !== -1) {
+                 const qText = lines.slice(0, indices[0]).join('\n').trim();
+                 return {
+                     text: qText,
+                     options: {
+                         [keys[0]]: lines[indices[0]].replace(new RegExp(`^${keys[0]}[\\.\\)]\\s*`), '').trim(),
+                         [keys[1]]: lines[indices[1]].replace(new RegExp(`^${keys[1]}[\\.\\)]\\s*`), '').trim(),
+                         [keys[2]]: indices[2] !== -1 ? lines[indices[2]].replace(new RegExp(`^${keys[2]}[\\.\\)]\\s*`), '').trim() : "",
+                         [keys[3]]: indices[3] !== -1 ? lines[indices[3]].replace(new RegExp(`^${keys[3]}[\\.\\)]\\s*`), '').trim() : ""
+                     }
+                 };
+            }
+
+            const regexStr = `(?:^|\\s+)${keys[0]}[\\.\\)]\\s*(.*?)\\s*` +
+                             `(?:^|\\s+)${keys[1]}[\\.\\)]\\s*(.*?)\\s*` +
+                             `(?:^|\\s+)${keys[2]}[\\.\\)]\\s*(.*?)\\s*` +
+                             `(?:^|\\s+)${keys[3]}[\\.\\)]\\s*(.*)`;
+            const match = text.match(new RegExp(regexStr, 's'));
+            if (match) {
+                return {
+                    text: text.substring(0, match.index).trim(),
+                    options: {
+                        [keys[0]]: match[1].trim(),
+                        [keys[1]]: match[2].trim(),
+                        [keys[2]]: match[3].trim(),
+                        [keys[3]]: match[4].trim()
+                    }
+                };
+            }
+            return null;
+        }
+
+        function processData() {
+            const rawText = document.getElementById('inputText').value;
+            if (!rawText.trim()) {
+                alert("Vui lòng nhập nội dung đề thi!");
+                return;
+            }
+
+            const regexSplit = /(?=^\s*(Câu|Bài)\s+\d+[\.\:]?\s*)/gm;
+            const blocks = rawText.split(regexSplit).filter(b => b.trim() !== "Câu" && b.trim() !== "Bài" && b.trim() !== "");
+            
+            const results = [];
+
+            blocks.forEach((block, index) => {
+                const text = block.trim();
+                const headerMatch = text.match(/^(Câu|Bài)\s+(\d+)[\.\:]?\s*(\((.*?)\))?\s*(.*)/is);
+                
+                if (!headerMatch) return; // Bỏ qua phần văn bản thừa không đúng chuẩn
+
+                let type = headerMatch[1];
+                let id = headerMatch[2];
+                let points = headerMatch[4] || null;
+                let content = headerMatch[5].trim();
+
+                let solution = null;
+                let answer = null;
+
+                const solRegex = /(Lời giải:|Hướng dẫn giải:)/i;
+                const solMatch = content.match(solRegex);
+                if (solMatch) {
+                    solution = content.substring(solMatch.index + solMatch[0].length).trim();
+                    content = content.substring(0, solMatch.index).trim();
+                }
+
+                const ansRegex = /Đáp án:/i;
+                const ansMatch = content.match(ansRegex);
+                if (ansMatch) {
+                    answer = content.substring(ansMatch.index + ansMatch[0].length).trim();
+                    content = content.substring(0, ansMatch.index).trim();
+                }
+
+                let loaiChiTiet = type === 'Bài' ? 'TuLuan' : 'TraLoiNgan';
+                let options = null;
+                let questionText = content;
+
+                if (type === 'Câu') {
+                    // Dò tìm cấu trúc 4 phương án (A,B,C,D) và cấu trúc Đúng/Sai (a,b,c,d)
+                    const uppercaseOpts = extractOptions(content, ['A', 'B', 'C', 'D']);
+                    const lowercaseOpts = extractOptions(content, ['a', 'b', 'c', 'd']);
+
+                    if (uppercaseOpts) {
+                        loaiChiTiet = 'TracNghiem4PhuongAn';
+                        questionText = uppercaseOpts.text;
+                        options = uppercaseOpts.options;
+                    } else if (lowercaseOpts) {
+                        loaiChiTiet = 'TracNghiemDungSai';
+                        questionText = lowercaseOpts.text;
+                        options = lowercaseOpts.options;
+                    }
+                }
+
+                results.push({
+                    "id": `${type === 'Bài' ? 'B' : 'C'}${id}`,
+                    "loai": loaiChiTiet,
+                    "thu_tu": parseInt(id),
+                    "diem": points,
+                    "noi_dung": questionText,
+                    "lua_chon": options,
+                    "dap_an": answer,
+                    "loi_giai": solution
+                });
+            });
+
+            currentJsonData = results;
+            document.getElementById('outputText').value = JSON.stringify(results, null, 4);
+            renderPreview(results);
+        }
+
+        function switchTab(tab) {
+            const jsonBtn = document.getElementById('tabJsonBtn');
+            const previewBtn = document.getElementById('tabPreviewBtn');
+            const jsonView = document.getElementById('jsonView');
+            const previewView = document.getElementById('previewView');
+            const printBtn = document.getElementById('btnPrint');
+            const presBtn = document.getElementById('btnPresentation');
+
+            if (tab === 'json') {
+                jsonBtn.classList.add('tab-active');
+                previewBtn.classList.remove('tab-active');
+                jsonView.classList.remove('hidden');
+                previewView.classList.add('hidden');
+                printBtn.classList.add('hidden');
+                presBtn.classList.add('hidden');
+            } else {
+                previewBtn.classList.add('tab-active');
+                jsonBtn.classList.remove('tab-active');
+                previewView.classList.remove('hidden');
+                jsonView.classList.add('hidden');
+                printBtn.classList.remove('hidden');
+                presBtn.classList.remove('hidden');
+            }
+        }
+
+        function renderPreview(data) {
+            const area = document.getElementById('renderArea');
+            area.innerHTML = '';
+
+            // Header dành riêng cho bản in
+            const printHeader = document.createElement('div');
+            printHeader.className = 'hidden print:block text-center mb-6 border-b-2 border-black pb-4';
+            printHeader.innerHTML = `
+                <h1 class="text-2xl font-bold uppercase mb-1">ĐỀ KIỂM TRA MÔN TOÁN</h1>
+                <p class="text-sm italic">Họ và tên: .............................................................. Lớp: ....................</p>
+            `;
+            area.appendChild(printHeader);
+
+            data.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'p-4 bg-slate-50 rounded-lg border border-slate-200 mb-4 print:break-inside-avoid print:bg-transparent print:border-none print:p-0 print:mb-3';
+                
+                let diemHtml = item.diem ? `<span class="text-sm font-normal italic text-slate-500 print:text-black">(${item.diem})</span>` : '';
+                
+                let badge = '';
+                if(item.loai === 'TracNghiem4PhuongAn') badge = '<span class="print:hidden bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded ml-2 font-normal">TN 4 Phương Án</span>';
+                if(item.loai === 'TracNghiemDungSai') badge = '<span class="print:hidden bg-purple-100 text-purple-800 text-xs px-2 py-1 rounded ml-2 font-normal">TN Đúng/Sai</span>';
+                if(item.loai === 'TraLoiNgan') badge = '<span class="print:hidden bg-orange-100 text-orange-800 text-xs px-2 py-1 rounded ml-2 font-normal">Trả Lời Ngắn</span>';
+                if(item.loai === 'TuLuan') badge = '<span class="print:hidden bg-green-100 text-green-800 text-xs px-2 py-1 rounded ml-2 font-normal">Tự Luận</span>';
+
+                let html = `<h3 class="font-bold text-lg mb-2 text-slate-800 print:text-black print:text-base print:mb-1">${item.loai === 'TuLuan' ? 'Bài' : 'Câu'} ${item.thu_tu} ${diemHtml} ${badge}</h3>`;
+                
+                let contentRender = item.noi_dung.replace(/\n/g, '<br>');
+                html += `<div class="mb-4 print:mb-1">${contentRender}</div>`;
+
+                if (item.lua_chon) {
+                    if (item.loai === 'TracNghiem4PhuongAn') {
+                        html += `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3 print:grid-cols-4 print:gap-1 print:mt-1">`;
+                        Object.entries(item.lua_chon).forEach(([key, val]) => {
+                            if(val) html += `<div class="p-2 bg-white border border-slate-200 rounded hover:border-blue-300 transition print:border-none print:p-0 print:bg-transparent"><b>${key}.</b> ${val}</div>`;
+                        });
+                        html += `</div>`;
+                    } else if (item.loai === 'TracNghiemDungSai') {
+                        html += `<div class="flex flex-col gap-2 mt-3 print:gap-1 print:mt-1">`;
+                        Object.entries(item.lua_chon).forEach(([key, val]) => {
+                            if(val) html += `<div class="p-2 bg-white border border-slate-200 rounded border-l-4 border-l-purple-400 print:border-none print:p-0 print:bg-transparent"><b>${key})</b> ${val}</div>`;
+                        });
+                        html += `</div>`;
+                    }
+                }
+                
+                if (item.dap_an) {
+                    html += `<div class="print:hidden mt-4 text-emerald-600 font-bold flex items-center gap-2">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                                ĐÁP ÁN: ${item.dap_an}
+                             </div>`;
+                }
+
+                if (item.loi_giai) {
+                    let solRender = item.loi_giai.replace(/\n/g, '<br>');
+                    html += `<div class="print:hidden mt-3 p-4 bg-blue-50 border-l-4 border-blue-500 text-slate-700 rounded-r">
+                                <b class="text-blue-800">Lời giải chi tiết:</b><br>${solRender}
+                             </div>`;
+                }
+                
+                div.innerHTML = html;
+                area.appendChild(div);
+            });
+
+            // Gọi KaTeX để render Toán học
+            renderMathInElement(area, {
+                delimiters: [
+                    {left: '$$', right: '$$', display: true},
+                    {left: '$', right: '$', display: false},
+                    {left: '\\(', right: '\\)', display: false},
+                    {left: '\\[', right: '\\]', display: true}
+                ],
+                throwOnError: false
+            });
+        }
+
+        /* ---------------- LOGIC TRÌNH CHIẾU (PRESENTATION) ---------------- */
+        
+        function startPresentation() {
+            if (currentJsonData.length === 0) {
+                alert("Vui lòng xử lý dữ liệu trước!");
+                return;
+            }
+            currentSlideIndex = 0;
+            isSolutionVisible = false;
+            
+            // Hiện lớp phủ
+            document.getElementById('presentationOverlay').classList.remove('hidden');
+            renderSlide();
+            
+            // Yêu cầu Fullscreen từ trình duyệt
+            const elem = document.documentElement;
+            if (elem.requestFullscreen) {
+                elem.requestFullscreen().catch(err => console.log(err));
+            }
+            
+            // Bật lắng nghe phím tắt
+            document.addEventListener('keydown', handlePresentationKeys);
+        }
+
+        function closePresentation() {
+            document.getElementById('presentationOverlay').classList.add('hidden');
+            if (document.fullscreenElement) {
+                document.exitFullscreen();
+            }
+            document.removeEventListener('keydown', handlePresentationKeys);
+        }
+
+        function handlePresentationKeys(e) {
+            if (e.key === 'ArrowRight') nextSlide();
+            if (e.key === 'ArrowLeft') prevSlide();
+            if (e.key === ' ' || e.key === 'Enter') {
+                e.preventDefault(); // Tránh cuộn trang khi bấm Space
+                toggleSolution();
+            }
+            if (e.key === 'Escape') closePresentation();
+        }
+
+        function nextSlide() {
+            if (currentSlideIndex < currentJsonData.length - 1) {
+                currentSlideIndex++;
+                renderSlide();
+            }
+        }
+        
+        function prevSlide() {
+            if (currentSlideIndex > 0) {
+                currentSlideIndex--;
+                renderSlide();
+            }
+        }
+
+        function toggleSolution() {
+            const solDiv = document.getElementById('slideSolution');
+            if (!solDiv) return;
+            
+            isSolutionVisible = !isSolutionVisible;
+            if (isSolutionVisible) {
+                solDiv.style.opacity = '1';
+                solDiv.style.transform = 'translateY(0)';
+                // Tăng lên 5000px để không bao giờ bị cắt mất lời giải
+                solDiv.style.maxHeight = '5000px'; 
+                
+                // TỰ ĐỘNG CUỘN (AUTO-SCROLL) THÔNG MINH (Đã sửa lỗi)
+                // Thay vì cuộn mù quáng xuống đáy, ta trượt màn hình tới đúng tọa độ bắt đầu của phần lời giải.
+                setTimeout(() => {
+                    const contentInner = document.getElementById('slideContentInner');
+                    contentInner.scrollTo({
+                        top: solDiv.offsetTop - 100, // Lùi lại 100px để không dính sát mép trên
+                        behavior: 'smooth'           // Hiệu ứng cuộn mượt
+                    });
+                }, 350); // Đợi 350ms cho CSS Animation nở ra đủ chỗ rồi mới đo tọa độ để cuộn
+            } else {
+                solDiv.style.opacity = '0';
+                solDiv.style.transform = 'translateY(30px)';
+                solDiv.style.maxHeight = '0px'; // Ẩn đi
+            }
+        }
+
+        function renderSlide() {
+            const item = currentJsonData[currentSlideIndex];
+            const contentInner = document.getElementById('slideContentInner');
+            const progress = document.getElementById('slideProgress');
+            const counter = document.getElementById('slideCounter');
+            
+            // Reset trạng thái lời giải
+            isSolutionVisible = false;
+            
+            // Cập nhật thanh tiến trình & số trang
+            progress.style.width = `${((currentSlideIndex + 1) / currentJsonData.length) * 100}%`;
+            counter.innerText = `${currentSlideIndex + 1} / ${currentJsonData.length}`;
+
+            // Tạo nội dung HTML Slide (Phóng to cỡ chữ và thêm in đậm)
+            let diemHtml = item.diem ? `<span class="text-rose-600 font-bold ml-3">(${item.diem})</span>` : '';
+            let html = `<h2 class="slide-text-xl font-bold mb-8 text-blue-900 border-b-4 border-blue-100 pb-4 inline-block">
+                            ${item.loai === 'TuLuan' ? 'BÀI' : 'CÂU'} ${item.thu_tu} ${diemHtml}
+                        </h2>`;
+            
+            let contentRender = item.noi_dung.replace(/\n/g, '<br>');
+            html += `<div class="slide-text-lg mb-10 text-slate-800 font-bold">${contentRender}</div>`;
+
+            // Lựa chọn Trắc nghiệm (thêm font-bold, tăng độ dày viền)
+            if (item.lua_chon) {
+                html += `<div class="grid grid-cols-2 gap-x-8 gap-y-6 slide-text-base w-full max-w-5xl">`;
+                Object.entries(item.lua_chon).forEach(([key, val]) => {
+                    if(val) {
+                        let bullet = item.loai === 'TracNghiemDungSai' ? `${key})` : `${key}.`;
+                        html += `<div class="p-5 bg-white border-4 border-slate-200 rounded-2xl shadow-sm font-bold">
+                                    <b class="text-blue-700 mr-2">${bullet}</b> ${val}
+                                 </div>`;
+                    }
+                });
+                html += `</div>`;
+            }
+
+            // Wrapper của Đáp án & Lời giải (Ẩn mặc định)
+            html += `<div id="slideSolution" class="mt-12 transition-all duration-700 overflow-hidden" style="opacity: 0; transform: translateY(30px); max-height: 0px;">`;
+            
+            if (item.dap_an) {
+                html += `<div class="slide-text-lg text-emerald-600 font-bold mb-6 flex items-center gap-3">
+                            <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
+                            ĐÁP ÁN: <span class="bg-emerald-100 px-4 py-1 rounded-lg ml-2">${item.dap_an}</span>
+                         </div>`;
+            }
+
+            if (item.loi_giai) {
+                let solRender = item.loi_giai.replace(/\n/g, '<br>');
+                html += `<div class="p-8 bg-blue-50/80 border-l-8 border-blue-500 text-slate-800 rounded-r-2xl slide-text-lg font-bold shadow-inner">
+                            <b class="text-blue-800 slide-text-xl block mb-4">
+                                <svg class="w-8 h-8 inline mr-2 -mt-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                                Lời giải chi tiết:
+                            </b>
+                            ${solRender}
+                         </div>`;
+            }
+            html += `</div>`; // End wrapper
+
+            contentInner.innerHTML = html;
+
+            // Render lại toán học KaTeX cho slide
+            renderMathInElement(contentInner, {
+                delimiters: [
+                    {left: '$$', right: '$$', display: true},
+                    {left: '$', right: '$', display: false},
+                    {left: '\\(', right: '\\)', display: false},
+                    {left: '\\[', right: '\\]', display: true}
+                ],
+                throwOnError: false
+            });
+        }
+        /* ------------------------------------------------------------------ */
+
+        function copyJson() {
+            const copyText = document.getElementById("outputText");
+            if (!copyText.value) return;
+            copyText.select();
+            document.execCommand("copy");
+            
+            // Đổi text nút tạm thời
+            const btn = event.currentTarget;
+            const originalHtml = btn.innerHTML;
+            btn.innerHTML = `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> Đã Copy!`;
+            btn.classList.add('bg-green-200', 'text-green-800');
+            setTimeout(() => {
+                btn.innerHTML = originalHtml;
+                btn.classList.remove('bg-green-200', 'text-green-800');
+            }, 2000);
+        }
+
+        function downloadJson() {
+            if (currentJsonData.length === 0) {
+                alert("Không có dữ liệu để tải. Vui lòng nhấn Xử lý trước.");
+                return;
+            }
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(currentJsonData, null, 4));
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href",     dataStr);
+            downloadAnchorNode.setAttribute("download", "de_toan_chuan_hoa.json");
+            document.body.appendChild(downloadAnchorNode); // required for firefox
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+        }
+    </script>
+</body>
+</html>
